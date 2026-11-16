@@ -91,6 +91,15 @@ export const RoadmapModal: React.FC<RoadmapModalProps> = ({
                   <button
                     onClick={() => {
                       onClose();
+                      onSelectCategory('jft_latsol');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer shadow-xs"
+                  >
+                    Buka Latsol JFT &rarr;
+                  </button>
+                  <button
+                    onClick={() => {
+                      onClose();
                       onSelectCategory('irodori');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer shadow-xs"

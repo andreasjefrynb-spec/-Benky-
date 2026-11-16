@@ -266,6 +266,9 @@ export function getCardsByCategory(category: MainCategory, customCards: CardItem
   if (category === 'ssw') {
     return sswCardItems;
   }
+  if (category === 'jft_latsol') {
+    return irodoriCardItems;
+  }
   const all = getAllBuiltInCards();
   return all.filter(c => c.category === category);
 }

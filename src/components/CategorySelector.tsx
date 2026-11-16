@@ -70,6 +70,14 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
 
     // --- 1. LULUS JFT-BASIC & KERJA JEPANG (SSW TOKUTEI GINOU) ---
     {
+      id: 'jft_latsol',
+      title: 'Latsol JFT-Basic (A2) & CBT',
+      sub: '9 Paket Soal Resmi + Simulasi Ujian Prometric JFT-Basic 4 Sesi',
+      badge: '試',
+      icon: '📝',
+      categoryGroup: '1. Persiapan JFT-Basic (A2) & Kerja Jepang (SSW)',
+    },
+    {
       id: 'irodori',
       title: 'Praktis Can-Do JFT (A1–A2)',
       sub: 'Situasi Percakapan Nyata di Jepang & Standar Ujian JFT-Basic',
@@ -251,6 +259,7 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
 
   const featuredQuickCategories: { id: MainCategory; shortTitle: string; icon: string }[] = [
     { id: 'home', shortTitle: 'Beranda', icon: '⛩️' },
+    { id: 'jft_latsol', shortTitle: 'Latsol JFT', icon: '📝' },
     { id: 'minna', shortTitle: 'Bab 1–50 (Minna)', icon: '🔰' },
     { id: 'irodori', shortTitle: 'JFT A1-A2 Can-Do', icon: '🎨' },
     { id: 'ssw', shortTitle: 'SSW Kerja Jepang', icon: '👷' },

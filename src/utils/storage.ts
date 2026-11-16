@@ -1,4 +1,11 @@
-import { CardItem, UserItemProgress, UserStats } from '../types';
+import {
+  CardItem,
+  JftAttemptRecord,
+  JftExternalLink,
+  UserItemProgress,
+  UserStats,
+} from '../types';
+import { DEFAULT_JFT_LATSOL_LINKS } from '../data/jftLatsolData';
 
 const PROGRESS_KEY = 'nihongo_progress_v1';
 const STATS_KEY = 'nihongo_stats_v1';
@@ -90,3 +97,56 @@ export function saveStoredCustomCards(cards: CardItem[]) {
     console.error('Failed to save custom cards:', e);
   }
 }
+
+const JFT_LINKS_KEY = 'nihongo_jft_links_v1';
+const JFT_LINKS_SEEDED_KEY = 'nihongo_jft_links_seeded_v2';
+const JFT_HISTORY_KEY = 'nihongo_jft_history_v1';
+
+export function getStoredJftLinks(): JftExternalLink[] {
+  if (typeof window === 'undefined') return DEFAULT_JFT_LATSOL_LINKS;
+  try {
+    const raw = localStorage.getItem(JFT_LINKS_KEY);
+    const existing: JftExternalLink[] = raw ? JSON.parse(raw) : [];
+    const seeded = localStorage.getItem(JFT_LINKS_SEEDED_KEY);
+    if (!seeded) {
+      const existingUrls = new Set(existing.map((e) => e.url));
+      const toAdd = DEFAULT_JFT_LATSOL_LINKS.filter((d) => !existingUrls.has(d.url));
+      const merged = [...existing, ...toAdd];
+      localStorage.setItem(JFT_LINKS_KEY, JSON.stringify(merged));
+      localStorage.setItem(JFT_LINKS_SEEDED_KEY, 'true');
+      return merged;
+    }
+    return existing;
+  } catch {
+    return DEFAULT_JFT_LATSOL_LINKS;
+  }
+}
+
+export function saveStoredJftLinks(links: JftExternalLink[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(JFT_LINKS_KEY, JSON.stringify(links));
+  } catch (e) {
+    console.error('Failed to save JFT links:', e);
+  }
+}
+
+export function getStoredJftHistory(): JftAttemptRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(JFT_HISTORY_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredJftHistory(records: JftAttemptRecord[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(JFT_HISTORY_KEY, JSON.stringify(records));
+  } catch (e) {
+    console.error('Failed to save JFT history:', e);
+  }
+}
+

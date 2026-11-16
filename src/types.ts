@@ -14,6 +14,7 @@ export type MainCategory =
   | 'tryjlpt'
   | 'irodori'
   | 'ssw'
+  | 'jft_latsol'
   | 'particles'
   | 'conjugation'
   | 'hiragana'
@@ -674,4 +675,127 @@ export interface TryJlptLesson {
   }[];
 }
 
+// ----------------------------------------------------
+// LATSOL JFT-BASIC (A2) & TAUTAN LINK LATSOL
+// ----------------------------------------------------
+export type JftSectionType = 'moji_goi' | 'kaiwa_hyougen' | 'choukai' | 'dokkai';
+
+export interface JftLatsolQuestion {
+  id: string;
+  section: JftSectionType;
+  sectionLabel: string;
+  promptType: string;
+  questionJp: string;
+  questionReading?: string;
+  questionId: string;
+  passageTitle?: string;
+  passageJp?: string;
+  passageReading?: string;
+  passageId?: string;
+  audioLines?: {
+    speaker: string;
+    jp: string;
+    reading: string;
+    id: string;
+  }[];
+  options: {
+    label: string;
+    jp: string;
+    reading?: string;
+    id?: string;
+  }[];
+  correctIndex: number;
+  explanation: string;
+  tip?: string;
+}
+
+export type JftLinkCategory =
+  | 'CBT Online'
+  | 'Google Form'
+  | 'Quizizz / Kahoot'
+  | 'PDF Soal'
+  | 'Video Pembahasan'
+  | 'Lainnya';
+
+export interface JftExternalLink {
+  id: string;
+  title: string;
+  url: string;
+  embedUrl?: string;
+  category: JftLinkCategory;
+  notes?: string;
+  completed: boolean;
+  isBuiltIn?: boolean;
+  createdAt: number;
+}
+
+export interface JftAttemptRecord {
+  id: string;
+  date: number;
+  modeLabel: string;
+  correctCount: number;
+  totalQuestions: number;
+  jftScore: number; // Scale of 250 (Pass >= 200)
+}
+
+export interface JftParsedOption {
+  text: string;
+  value: string;
+  imageUrl?: string;
+}
+
+export interface JftParsedQuestion {
+  id: string;
+  itemId: string;
+  entryId: string;
+  sectionKey: JftSectionType;
+  numberInSection: number;
+  globalNumber: number;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  audioDriveIds: string[];
+  isSharedAudio?: boolean;
+  options: JftParsedOption[];
+}
+
+export interface JftParsedSection {
+  key: JftSectionType;
+  shortLabel: string;
+  enTitle: string;
+  jpTitle: string;
+  idTitle: string;
+  introNote?: string;
+  questions: JftParsedQuestion[];
+}
+
+export interface JftParsedExam {
+  title: string;
+  description: string;
+  formUrl: string;
+  formActionUrl: string;
+  fvv: string;
+  fbzx: string;
+  pageHistory: string;
+  sections: JftParsedSection[];
+  totalQuestions: number;
+}
+
+export interface JftSubmitReviewItem {
+  title: string;
+  userAnswer: string;
+  correctAnswer?: string;
+  isCorrect?: boolean;
+  pointsText?: string;
+}
+
+export interface JftSubmitResult {
+  submitted: boolean;
+  viewScoreUrl?: string;
+  totalPoints?: number;
+  maxPoints?: number;
+  scaledScore250?: number;
+  items: JftSubmitReviewItem[];
+  message: string;
+}
 

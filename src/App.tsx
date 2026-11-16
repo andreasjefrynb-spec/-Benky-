@@ -20,6 +20,7 @@ import { IrodoriView } from './components/IrodoriView';
 import { SSWView } from './components/SSWView';
 import { DokkaiView } from './components/DokkaiView';
 import { ChoukaiView } from './components/ChoukaiView';
+import { JftLatsolView } from './components/JftLatsolView';
 import { AdvancedGrammarView } from './components/AdvancedGrammarView';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { HomePortalView } from './components/HomePortalView';
@@ -54,6 +55,7 @@ import {
   getCardsByCategory,
   getAllBuiltInCards,
 } from './data';
+import { jftLatsolQuestions } from './data/jftLatsolData';
 import {
   getStoredProgress,
   saveStoredProgress,
@@ -331,6 +333,7 @@ export default function App() {
       tryjlpt: tryJlptCardItems.length,
       irodori: irodoriCardItems.length,
       ssw: sswCardItems.length,
+      jft_latsol: jftLatsolQuestions.length,
       kanji: kanjiData.length,
       vocab: vocabData.length,
       phrases: phrasesData.length,
@@ -355,6 +358,7 @@ export default function App() {
     activeCategory === 'tryjlpt' ||
     activeCategory === 'irodori' ||
     activeCategory === 'ssw' ||
+    activeCategory === 'jft_latsol' ||
     activeCategory === 'vocab' ||
     activeCategory === 'hiragana' ||
     activeCategory === 'katakana' ||
@@ -433,6 +437,7 @@ export default function App() {
                   cat === 'tryjlpt' ||
                   cat === 'irodori' ||
                   cat === 'ssw' ||
+                  cat === 'jft_latsol' ||
                   cat === 'particles' ||
                   cat === 'conjugation' ||
                   cat === 'dokkai' ||
@@ -452,7 +457,7 @@ export default function App() {
         )}
 
         {/* Mode Selector (Flashcard, Chart/Kelompok, Quiz, Writing) - Hidden on Home & Fullscreen views */}
-        {activeCategory !== 'home' && activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'search' && (
+        {activeCategory !== 'home' && activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && activeCategory !== 'search' && (
           <section aria-label="Pilihan Mode Belajar">
             <ModeSelector
               currentMode={studyMode}
@@ -483,6 +488,7 @@ export default function App() {
                   cat === 'tryjlpt' ||
                   cat === 'irodori' ||
                   cat === 'ssw' ||
+                  cat === 'jft_latsol' ||
                   cat === 'particles' ||
                   cat === 'conjugation' ||
                   cat === 'dokkai' ||
@@ -525,7 +531,11 @@ export default function App() {
             <ChoukaiView speechRate={speechRate} />
           )}
 
-          {activeCategory !== 'dokkai' && activeCategory !== 'choukai' && studyMode === 'flashcard' && (
+          {activeCategory === 'jft_latsol' && (
+            <JftLatsolView speechRate={speechRate} />
+          )}
+
+          {activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && studyMode === 'flashcard' && (
             <FlashcardView
               key={`flashcard-${activeCategory}-${vocabGroupTarget?.subCategory || 'all'}-${vocabGroupTarget?.level || 'all'}-${initialSearchCardId || 'none'}`}
               cards={currentCategoryCards}
@@ -731,19 +741,17 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 bg-white py-4 text-center text-xs text-slate-400">
+      <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 text-center text-xs text-slate-400 transition-colors">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
-            日本語 ケラス &copy; {new Date().getFullYear()} &bull; Didesain untuk Pembelajar Bahasa Jepang Lengkap (N5–N3)
+            日本語ケラス &copy; {new Date().getFullYear()} &middot; Materi Belajar Bahasa Jepang (N5–N1 &amp; JFT-Basic)
           </p>
-          <div className="flex items-center gap-3 text-slate-500 font-medium flex-wrap justify-center">
-            <span>Minna (Shokyu &amp; Chuukyu)</span>
-            <span>&bull;</span>
-            <span>Tobira &amp; Quartet</span>
-            <span>&bull;</span>
-            <span>Shin Kanzen Master &amp; Sou-matome &amp; TRY! JLPT</span>
-            <span>&bull;</span>
-            <span>Audio Pelafalan Alami</span>
+          <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400 font-medium flex-wrap justify-center">
+            <span>Minna no Nihongo</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>JFT-Basic &amp; SSW</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>JLPT N3–N1</span>
           </div>
         </div>
       </footer>
@@ -781,6 +789,7 @@ export default function App() {
             cat === 'tryjlpt' ||
             cat === 'irodori' ||
             cat === 'ssw' ||
+            cat === 'jft_latsol' ||
             cat === 'particles' ||
             cat === 'conjugation' ||
             cat === 'dokkai' ||

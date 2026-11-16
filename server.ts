@@ -763,6 +763,579 @@ function getOfflineTranslation(queryText: string) {
   };
 }
 
+// ============================================================================
+// JFT-BASIC CBT ENGINE (LIVE GOOGLE FORM PARSER, MEDIA PROXY & SUBMISSION)
+// ============================================================================
+type JftSectionKey = "moji_goi" | "kaiwa_hyougen" | "choukai" | "dokkai";
+
+const JFT_SECTION_META: Record<
+  JftSectionKey,
+  { shortLabel: string; enTitle: string; jpTitle: string; idTitle: string }
+> = {
+  moji_goi: {
+    shortLabel: "Scri...",
+    enTitle: "Script and Vocabulary",
+    jpTitle: "文字と語彙",
+    idTitle: "Huruf & Kosakata",
+  },
+  kaiwa_hyougen: {
+    shortLabel: "Co...",
+    enTitle: "Conversation and Expression",
+    jpTitle: "会話と表現",
+    idTitle: "Percakapan & Ekspresi",
+  },
+  choukai: {
+    shortLabel: "List...",
+    enTitle: "Listening Comprehension",
+    jpTitle: "聴解",
+    idTitle: "Menyimak (Audio)",
+  },
+  dokkai: {
+    shortLabel: "Rea...",
+    enTitle: "Reading Comprehension",
+    jpTitle: "読解",
+    idTitle: "Pemahaman Bacaan",
+  },
+};
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+function stripTags(html: string): string {
+  return decodeHtmlEntities(
+    html
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim()
+  );
+}
+
+function isAllowedGoogleFormUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return false;
+    if (u.hostname === "forms.gle") return u.pathname.length > 1;
+    if (u.hostname === "docs.google.com" && u.pathname.startsWith("/forms/")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedFormImageUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return false;
+    if (u.hostname === "docs.google.com" && u.pathname.startsWith("/forms-images-rt/")) return true;
+    if (/^lh[0-9]+\.googleusercontent\.com$/.test(u.hostname)) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isValidDriveFileId(id: string): boolean {
+  return /^[A-Za-z0-9_-]{10,120}$/.test(id);
+}
+
+function detectSectionFromHeader(headerText: string, current: JftSectionKey): JftSectionKey {
+  const t = headerText.toUpperCase();
+  if (t.includes("SESI 1") || t.includes("MOJI") || t.includes("文字")) return "moji_goi";
+  if (t.includes("SESI 2") || t.includes("KAIWA") || t.includes("会話")) return "kaiwa_hyougen";
+  if (t.includes("SESI 3") || t.includes("CHOUKAI") || t.includes("COKAI") || t.includes("AUDIO") || t.includes("聴解"))
+    return "choukai";
+  if (t.includes("SESI 4") || t.includes("DOKKAI") || t.includes("読解")) return "dokkai";
+  const order: JftSectionKey[] = ["moji_goi", "kaiwa_hyougen", "choukai", "dokkai"];
+  const idx = order.indexOf(current);
+  return idx >= 0 && idx < order.length - 1 ? order[idx + 1] : current;
+}
+
+const driveFolderCache = new Map<string, { files: Array<{ name: string; fileId: string }>; cachedAt: number }>();
+
+async function resolveDriveFolderAudio(folderId: string, trackHint?: number): Promise<string | undefined> {
+  if (!isValidDriveFileId(folderId)) return undefined;
+  let cached = driveFolderCache.get(folderId);
+  if (!cached || Date.now() - cached.cachedAt > 15 * 60 * 1000) {
+    try {
+      const resp = await fetch(`https://drive.google.com/drive/folders/${folderId}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+      });
+      if (!resp.ok) return undefined;
+      const folderHtml = await resp.text();
+      const files: Array<{ name: string; fileId: string }> = [];
+      const seen = new Set<string>();
+      for (const m of folderHtml.matchAll(/aria-label="([^"]+\.(?:mp3|m4a|wav|ogg|aac))[^"]*"[^>]*ssk='[^']*:([A-Za-z0-9_-]{15,60})(?:-\d+)*'/gi)) {
+        const name = m[1];
+        const fileId = m[2];
+        if (isValidDriveFileId(fileId) && !seen.has(fileId)) {
+          seen.add(fileId);
+          files.push({ name, fileId });
+        }
+      }
+      cached = { files, cachedAt: Date.now() };
+      driveFolderCache.set(folderId, cached);
+    } catch {
+      return undefined;
+    }
+  }
+
+  if (!cached || cached.files.length === 0) return undefined;
+  if (trackHint !== undefined) {
+    const matched = cached.files.find((f) => new RegExp(`^0*${trackHint}\\b`, "i").test(f.name.trim()));
+    if (matched) return matched.fileId;
+  }
+  return cached.files[0]?.fileId;
+}
+
+async function parseGoogleFormToJftExam(html: string, finalUrl: string) {
+  const match = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*(\[[\s\S]*?\]);\s*<\/script>/);
+  if (!match) {
+    throw new Error("Struktur formulir tidak terbaca atau membutuhkan login Google terlebih dahulu.");
+  }
+
+  const data = JSON.parse(match[1]);
+  const formMeta = data[1] || [];
+  const formTitle = String(formMeta[8] || data[3] || "Latihan Soal JFT-Basic");
+  const formDesc = String(formMeta[0] || "").trim();
+  const rawItems: any[] = Array.isArray(formMeta[1]) ? formMeta[1] : [];
+
+  const fvv = html.match(/name="fvv"\s+value="([^"]+)"/)?.[1] || "1";
+  const fbzx = html.match(/name="fbzx"\s+value="([^"]+)"/)?.[1] || "";
+  const pageHistory = html.match(/name="pageHistory"\s+value="([^"]+)"/)?.[1] || "0";
+
+  const actionMatch = html.match(/action="(https:\/\/docs\.google\.com\/forms\/[^"]+\/formResponse)"/);
+  let formActionUrl = actionMatch ? decodeHtmlEntities(actionMatch[1]) : "";
+  if (!formActionUrl) {
+    const baseMatch = finalUrl.match(/(https:\/\/docs\.google\.com\/forms\/d\/e\/[^/?#]+)/);
+    formActionUrl = baseMatch ? `${baseMatch[1]}/formResponse` : finalUrl.replace(/\/viewform.*$/, "/formResponse");
+  }
+
+  // Extract rendered DOM listitems with data-params (1-to-1 with question items)
+  // Strip everything from <script onwards on the final block so FB_PUBLIC_LOAD_DATA_ links never leak into the last question!
+  const allListItems = html
+    .split('<div class="Qr7Oae" role="listitem">')
+    .slice(1)
+    .map((li) => li.split(/<\/form>|<script\b/i)[0] || li);
+  const questionBlocks = allListItems.filter((li) => li.includes('data-params="%.@.'));
+
+  const sectionsMap: Record<
+    JftSectionKey,
+    {
+      key: JftSectionKey;
+      shortLabel: string;
+      enTitle: string;
+      jpTitle: string;
+      idTitle: string;
+      introNote?: string;
+      questions: any[];
+    }
+  > = {
+    moji_goi: { key: "moji_goi", ...JFT_SECTION_META.moji_goi, questions: [] },
+    kaiwa_hyougen: { key: "kaiwa_hyougen", ...JFT_SECTION_META.kaiwa_hyougen, questions: [] },
+    choukai: { key: "choukai", ...JFT_SECTION_META.choukai, questions: [] },
+    dokkai: { key: "dokkai", ...JFT_SECTION_META.dokkai, questions: [] },
+  };
+
+  let activeSection: JftSectionKey = "moji_goi";
+  let qBlockCursor = 0;
+  let globalCounter = 0;
+
+  for (const item of rawItems) {
+    const itemType = item?.[3];
+
+    // Section / Description block (type 6)
+    if (itemType === 6) {
+      const headerTitle = String(item?.[1] || "");
+      const headerDesc = item?.[2] ? String(item[2]).trim() : "";
+      activeSection = detectSectionFromHeader(`${headerTitle} ${headerDesc}`, activeSection);
+      if (headerDesc && !sectionsMap[activeSection].introNote) {
+        sectionsMap[activeSection].introNote = headerDesc;
+      }
+      continue;
+    }
+
+    // Multiple-choice / Checkbox / Dropdown questions (2, 3, 4)
+    if (itemType === 2 || itemType === 3 || itemType === 4) {
+      const blockHtml = questionBlocks[qBlockCursor] || "";
+      qBlockCursor++;
+
+      const entryObj = item?.[4]?.[0];
+      const entryId = entryObj?.[0] ? String(entryObj[0]) : String(item?.[0] || qBlockCursor);
+      const rawOptions: any[] = Array.isArray(entryObj?.[1]) ? entryObj[1] : [];
+
+      // Split block around role="radiogroup" to distinguish question image vs option images
+      const rgIdx = blockHtml.indexOf('role="radiogroup"');
+      const stimMatches = [
+        ...blockHtml.matchAll(/<img[^>]+src="(https:\/\/docs\.google\.com\/forms-images-rt\/[^"]+)"/g),
+      ]
+        .filter((m) => rgIdx === -1 || (m.index ?? 0) < rgIdx)
+        .map((m) => decodeHtmlEntities(m[1]));
+
+      const stimulusImageUrl =
+        stimMatches.length > 0 ? `/api/jft-form/image?url=${encodeURIComponent(stimMatches[0])}` : undefined;
+
+      // Option-level images matched via docssharedWizToggleLabeledContainer
+      const optContainers = blockHtml.split("docssharedWizToggleLabeledContainer").slice(1);
+      const optImageByIndex: Record<number, string> = {};
+      const optImageByValue: Record<string, string> = {};
+      optContainers.forEach((chunk, idx) => {
+        const imgMatch = chunk.match(/<img[^>]+src="(https:\/\/docs\.google\.com\/forms-images-rt\/[^"]+)"/);
+        if (imgMatch) {
+          const proxied = `/api/jft-form/image?url=${encodeURIComponent(decodeHtmlEntities(imgMatch[1]))}`;
+          optImageByIndex[idx] = proxied;
+          const valMatch = chunk.match(/data-value="([^"]+)"/);
+          if (valMatch) {
+            optImageByValue[decodeHtmlEntities(valMatch[1])] = proxied;
+          }
+        }
+      });
+
+      const cleanTitle = String(item?.[1] || "")
+        .replace(/https?:\/\/drive\.google\.com\S+/gi, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+
+      const cleanDesc = item?.[2]
+        ? String(item[2])
+            .replace(/https?:\/\/drive\.google\.com\S+/gi, "")
+            .trim()
+        : undefined;
+
+      // Extract Google Drive audio links embedded inside the question block
+      const driveIdSet = new Set<string>([
+        ...[...blockHtml.matchAll(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/g)]
+          .map((m) => m[1])
+          .filter(isValidDriveFileId),
+        ...[...blockHtml.matchAll(/drive\.google\.com\/(?:open|uc)\?(?:[^"'\s]*&)?id=([A-Za-z0-9_-]+)/g)]
+          .map((m) => m[1])
+          .filter(isValidDriveFileId),
+      ]);
+
+      // If a Choukai question links to a Google Drive folder (e.g. "5. AUDIO" -> folder), resolve the numbered MP3 inside it
+      if (driveIdSet.size === 0) {
+        const folderMatches = [...blockHtml.matchAll(/drive\.google\.com\/drive\/folders\/([A-Za-z0-9_-]+)/g)];
+        const trackNumMatch = cleanTitle.match(/^\s*(\d+)\s*[\.\)]/);
+        const trackHint = trackNumMatch ? parseInt(trackNumMatch[1], 10) : undefined;
+        for (const fm of folderMatches) {
+          const resolvedId = await resolveDriveFolderAudio(fm[1], trackHint);
+          if (resolvedId) {
+            driveIdSet.add(resolvedId);
+          }
+        }
+      }
+
+      const driveIds = Array.from(driveIdSet);
+
+      const options = rawOptions.map((opt, idx) => {
+        const optVal = String(opt?.[0] ?? "");
+        return {
+          text: optVal,
+          value: optVal,
+          imageUrl: optImageByValue[optVal] || optImageByIndex[idx],
+        };
+      });
+
+      globalCounter++;
+      const sectionList = sectionsMap[activeSection].questions;
+      sectionList.push({
+        id: `q_${item?.[0] || globalCounter}`,
+        itemId: String(item?.[0] || globalCounter),
+        entryId,
+        sectionKey: activeSection,
+        numberInSection: sectionList.length + 1,
+        globalNumber: globalCounter,
+        title: cleanTitle,
+        description: cleanDesc || undefined,
+        imageUrl: stimulusImageUrl,
+        audioDriveIds: driveIds,
+        options,
+      });
+    }
+  }
+
+  // Carry forward shared MP3 audio for multi-question Choukai items (e.g., "audio untuk 2 soal" follow-up questions)
+  let lastChoukaiAudioIds: string[] = [];
+  for (const q of sectionsMap.choukai.questions) {
+    if (q.audioDriveIds.length > 0) {
+      lastChoukaiAudioIds = q.audioDriveIds;
+    } else if (
+      lastChoukaiAudioIds.length > 0 &&
+      !/^\s*\d+\s*[\.\)]\s*AUDIO\b/i.test(q.title) &&
+      !/^\s*AUDIO\b/im.test(q.title)
+    ) {
+      q.audioDriveIds = [...lastChoukaiAudioIds];
+      q.isSharedAudio = true;
+    }
+  }
+
+  const orderedKeys: JftSectionKey[] = ["moji_goi", "kaiwa_hyougen", "choukai", "dokkai"];
+  const sections = orderedKeys.map((k) => sectionsMap[k]).filter((s) => s.questions.length > 0);
+
+  return {
+    title: formTitle,
+    description: formDesc,
+    formUrl: finalUrl,
+    formActionUrl,
+    fvv,
+    fbzx,
+    pageHistory,
+    sections,
+    totalQuestions: globalCounter,
+  };
+}
+
+const jftFormCache = new Map<string, { parsed: any; cachedAt: number }>();
+
+app.post("/api/jft-form/load", async (req, res) => {
+  try {
+    const rawUrl = String(req.body?.url || "").trim();
+    if (!isAllowedGoogleFormUrl(rawUrl)) {
+      return res.status(400).json({ error: "URL harus berasal dari forms.gle atau docs.google.com/forms." });
+    }
+
+    const cached = jftFormCache.get(rawUrl);
+    if (cached && Date.now() - cached.cachedAt < 10 * 60 * 1000 && !req.body?.refresh) {
+      return res.json(cached.parsed);
+    }
+
+    const response = await fetch(rawUrl, {
+      redirect: "follow",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept-Language": "id,en;q=0.9,ja;q=0.8",
+      },
+    });
+
+    if (!response.ok || !isAllowedGoogleFormUrl(response.url)) {
+      return res.status(400).json({ error: `Gagal memuat soal (HTTP ${response.status}).` });
+    }
+
+    const html = await response.text();
+    const parsed = await parseGoogleFormToJftExam(html, response.url);
+    jftFormCache.set(rawUrl, { parsed, cachedAt: Date.now() });
+
+    return res.json(parsed);
+  } catch (err: any) {
+    console.error("[JFT Form Load Error]:", err?.message || err);
+    return res.status(500).json({ error: err?.message || "Gagal mengurai soal dari link Google Form." });
+  }
+});
+
+app.get("/api/jft-form/image", async (req, res) => {
+  try {
+    const targetUrl = String(req.query.url || "");
+    if (!isAllowedFormImageUrl(targetUrl)) {
+      return res.status(403).send("Forbidden image URL");
+    }
+
+    const imgRes = await fetch(targetUrl, {
+      headers: {
+        Referer: "https://docs.google.com/",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
+    });
+
+    if (!imgRes.ok) {
+      return res.status(imgRes.status).send("Failed to fetch image");
+    }
+
+    const contentType = imgRes.headers.get("content-type") || "image/jpeg";
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).send("Image proxy error");
+  }
+});
+
+app.get("/api/jft-form/audio", async (req, res) => {
+  try {
+    const fileId = String(req.query.id || "");
+    if (!isValidDriveFileId(fileId)) {
+      return res.status(400).send("Invalid audio file ID");
+    }
+
+    const headers: Record<string, string> = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    };
+    if (req.headers.range) {
+      headers.Range = String(req.headers.range);
+    }
+
+    const audioRes = await fetch(`https://drive.google.com/uc?export=download&id=${fileId}`, {
+      redirect: "follow",
+      headers,
+    });
+
+    if (!audioRes.ok && audioRes.status !== 206) {
+      return res.status(audioRes.status).send("Audio unavailable");
+    }
+
+    const contentType = audioRes.headers.get("content-type") || "audio/mpeg";
+    if (contentType.includes("text/html")) {
+      return res.status(404).send("Audio preview membutuhkan akses Google Drive");
+    }
+
+    res.status(audioRes.status);
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    const contentLength = audioRes.headers.get("content-length");
+    if (contentLength) res.setHeader("Content-Length", contentLength);
+    const contentRange = audioRes.headers.get("content-range");
+    if (contentRange) res.setHeader("Content-Range", contentRange);
+
+    const buf = Buffer.from(await audioRes.arrayBuffer());
+    return res.send(buf);
+  } catch (err) {
+    return res.status(500).send("Audio proxy error");
+  }
+});
+
+app.post("/api/jft-form/submit", async (req, res) => {
+  try {
+    const { formActionUrl, fvv, fbzx, pageHistory, answers } = req.body || {};
+    if (
+      typeof formActionUrl !== "string" ||
+      !formActionUrl.startsWith("https://docs.google.com/forms/") ||
+      !formActionUrl.endsWith("/formResponse")
+    ) {
+      return res.status(400).json({ error: "URL pengiriman form tidak valid." });
+    }
+
+    const params = new URLSearchParams();
+    if (fvv) params.set("fvv", String(fvv));
+    if (fbzx) params.set("fbzx", String(fbzx));
+    if (pageHistory) params.set("pageHistory", String(pageHistory));
+
+    if (answers && typeof answers === "object") {
+      for (const [entryId, value] of Object.entries(answers)) {
+        if (/^\d+$/.test(entryId) && typeof value === "string" && value.length > 0) {
+          params.set(`entry.${entryId}`, value);
+        }
+      }
+    }
+
+    const submitRes = await fetch(formActionUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        Referer: formActionUrl.replace("/formResponse", "/viewform"),
+      },
+      body: params.toString(),
+      redirect: "follow",
+    });
+
+    const submitHtml = await submitRes.text();
+    const viewScoreMatch = submitHtml.match(/https:\/\/docs\.google\.com\/forms\/d\/e\/[^"'\s<>]+\/viewscore\?viewscore=[^"'\s<>]+/);
+    const viewScoreUrl = viewScoreMatch ? decodeHtmlEntities(viewScoreMatch[0]) : undefined;
+
+    let totalPoints: number | undefined;
+    let maxPoints: number | undefined;
+    const reviewItems: Array<{
+      title: string;
+      userAnswer: string;
+      correctAnswer?: string;
+      isCorrect?: boolean;
+      pointsText?: string;
+    }> = [];
+
+    if (viewScoreUrl) {
+      const vsRes = await fetch(viewScoreUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+      });
+      const vsHtml = await vsRes.text();
+
+      // Parse total points badge (e.g. "Total points 42/54" or "Poin total 42/54" or "42/54")
+      const totalMatch =
+        vsHtml.match(/(?:Total points|Poin total)[\s\S]{0,160}?(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i) ||
+        vsHtml.match(/class="[^"]*v118Qb[^"]*"[^>]*>\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i);
+      if (totalMatch) {
+        totalPoints = parseFloat(totalMatch[1]);
+        maxPoints = parseFloat(totalMatch[2]);
+      }
+
+      // Parse per-question grading blocks
+      const scoreBlocks = vsHtml.split('<div class="Qr7Oae" role="listitem">').slice(1);
+      for (const block of scoreBlocks) {
+        const headingMatch = block.match(/role="heading"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/);
+        const titleText = headingMatch ? stripTags(headingMatch[1]) : "";
+        const pointsMatch = block.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+        const isCorrectByAria = /aria-label="(?:Correct|Benar)"/i.test(block);
+        const isWrongByAria = /aria-label="(?:Incorrect|Salah)"/i.test(block);
+        let isCorrect: boolean | undefined = isCorrectByAria ? true : isWrongByAria ? false : undefined;
+        if (isCorrect === undefined && pointsMatch) {
+          isCorrect = parseFloat(pointsMatch[1]) >= parseFloat(pointsMatch[2]) && parseFloat(pointsMatch[2]) > 0;
+        }
+
+        // Find checked/selected radio text
+        const selectedMatch = block.match(/aria-checked="true"[^>]*data-value="([^"]+)"/) ||
+          block.match(/data-value="([^"]+)"[^>]*aria-checked="true"/);
+        const userAnswer = selectedMatch ? decodeHtmlEntities(selectedMatch[1]) : "-";
+
+        // Find Correct answer section if present
+        const correctBlockMatch = block.match(/(?:Correct answer|Jawaban yang benar)([\s\S]{0,1200})/i);
+        let correctAnswer: string | undefined;
+        if (correctBlockMatch) {
+          const ansTextMatch = correctBlockMatch[1].match(/class="[^"]*aDTYNe[^"]*"[^>]*>([\s\S]*?)<\/span>/);
+          if (ansTextMatch) {
+            correctAnswer = stripTags(ansTextMatch[1]);
+          }
+        }
+
+        if (titleText || userAnswer !== "-" || correctAnswer) {
+          reviewItems.push({
+            title: titleText,
+            userAnswer,
+            correctAnswer,
+            isCorrect,
+            pointsText: pointsMatch ? `${pointsMatch[1]}/${pointsMatch[2]}` : undefined,
+          });
+        }
+      }
+    }
+
+    const scaledScore250 =
+      totalPoints !== undefined && maxPoints && maxPoints > 0
+        ? Math.round((totalPoints / maxPoints) * 250)
+        : undefined;
+
+    return res.json({
+      submitted: true,
+      viewScoreUrl,
+      totalPoints,
+      maxPoints,
+      scaledScore250,
+      items: reviewItems,
+      message:
+        totalPoints !== undefined && maxPoints !== undefined
+          ? `Jawaban berhasil dikirim ke Google Form. Skor Anda: ${totalPoints}/${maxPoints}.`
+          : "Jawaban berhasil dikirim! Anda dapat meninjau rincian skor.",
+    });
+  } catch (err: any) {
+    console.error("[JFT Submit Error]:", err?.message || err);
+    return res.status(500).json({ error: err?.message || "Gagal mengirim jawaban ujian." });
+  }
+});
+
 // Vite middleware and static serving
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
