@@ -2,6 +2,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-jp: 'Noto Sans JP', 'Zen Maru Gothic', 'Hiragino Sans', 'Hiragino Kaku Gothic Pro', 'Meiryo', sans-serif;
+}
+
 @layer utilities {
   .perspective-1000 {
     perspective: 1000px;

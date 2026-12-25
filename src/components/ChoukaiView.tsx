@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ChoukaiItem } from '../types';
 import { choukaiN1Data } from '../data/choukaiN1Data';
-import { speakJapanese } from '../utils/audio';
+import { soundManager, speakJapanese } from '../utils/audio';
 import {
   Headphones,
   Volume2,
@@ -37,6 +37,7 @@ export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: defaultSpe
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [showExplanations, setShowExplanations] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const dialogueCancelRef = useRef<boolean>(false);
 
   const currentScenario = useMemo(() => {
     return choukaiN1Data.find((s) => s.id === selectedScenarioId) || choukaiN1Data[0];
@@ -54,15 +55,22 @@ export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: defaultSpe
   }, [activeTabType, searchQuery]);
 
   const stopAudio = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    dialogueCancelRef.current = true;
+    soundManager.stop();
     setIsPlayingAll(false);
     setActivePlayingIndex(null);
   };
 
+  useEffect(() => {
+    return () => {
+      dialogueCancelRef.current = true;
+      soundManager.stop();
+    };
+  }, []);
+
   const handlePlaySingleLine = (text: string, reading?: string, index?: number) => {
     stopAudio();
+    dialogueCancelRef.current = false;
     if (typeof index === 'number') {
       setActivePlayingIndex(index);
     }
@@ -78,16 +86,22 @@ export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: defaultSpe
     }
 
     if (!currentScenario || !currentScenario.audioDialogue.length) return;
+    dialogueCancelRef.current = false;
     setIsPlayingAll(true);
 
     const lines = currentScenario.audioDialogue;
     for (let i = 0; i < lines.length; i++) {
+      if (dialogueCancelRef.current) break;
       setActivePlayingIndex(i);
       await new Promise<void>((resolve) => {
         speakJapanese(
           lines[i].jp,
           audioSpeed,
           () => {
+            if (dialogueCancelRef.current) {
+              resolve();
+              return;
+            }
             setTimeout(resolve, 350); // Natural pause between conversational turns
           },
           lines[i].reading
@@ -95,8 +109,10 @@ export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: defaultSpe
       });
     }
 
-    setIsPlayingAll(false);
-    setActivePlayingIndex(null);
+    if (!dialogueCancelRef.current) {
+      setIsPlayingAll(false);
+      setActivePlayingIndex(null);
+    }
   };
 
   const handleSelectOption = (questionId: string, optionLabel: string) => {

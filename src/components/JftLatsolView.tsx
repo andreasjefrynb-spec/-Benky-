@@ -54,7 +54,7 @@ import {
   saveStoredJftHistory,
   saveStoredJftLinks,
 } from '../utils/storage';
-import { speakJapanese } from '../utils/audio';
+import { soundManager, speakJapanese } from '../utils/audio';
 
 interface JftLatsolViewProps {
   speechRate: number;
@@ -199,9 +199,7 @@ export const JftLatsolView: React.FC<JftLatsolViewProps> = ({ speechRate }) => {
   }, [activeTab, cbtMode]);
 
   const stopAudio = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    soundManager.stop();
     setIsPlayingAudio(false);
   };
 

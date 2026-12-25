@@ -60,15 +60,26 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
       setSelectedDeviceVoice(soundManager.getSelectedDeviceVoice());
     });
 
+    const handleVoicesChanged = () => {
+      refreshDeviceVoices();
+    };
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.onvoiceschanged = () => {
-        refreshDeviceVoices();
-      };
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
+      }
     }
 
     return () => {
       unsubPlayback();
       unsubEngine();
+      if (
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        typeof window.speechSynthesis.removeEventListener === 'function'
+      ) {
+        window.speechSynthesis.removeEventListener('voiceschanged', handleVoicesChanged);
+      }
     };
   }, []);
 

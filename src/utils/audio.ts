@@ -346,6 +346,7 @@ class SoundManager {
   private audioCtx: AudioContext | null = null;
   private currentAudio: HTMLAudioElement | null = null;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
+  private safetyTimer: ReturnType<typeof setTimeout> | null = null;
   private isCurrentlyPlaying = false;
   private activeSpeakingText = '';
   private listeners: Set<(isPlaying: boolean, text: string) => void> = new Set();
@@ -370,7 +371,9 @@ class SoundManager {
       if ('speechSynthesis' in window) {
         this.speechSynth = window.speechSynthesis;
         this.initVoices();
-        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', () => this.initVoices());
+        } else if (window.speechSynthesis.onvoiceschanged !== undefined) {
           window.speechSynthesis.onvoiceschanged = () => this.initVoices();
         }
       }
@@ -568,6 +571,13 @@ class SoundManager {
    * Stop any active speech or audio immediately
    */
   public stop() {
+    if (this.safetyTimer) {
+      clearTimeout(this.safetyTimer);
+      this.safetyTimer = null;
+    }
+
+    this.currentUtterance = null;
+
     if (this.currentAudio) {
       try {
         this.currentAudio.pause();
@@ -601,7 +611,10 @@ class SoundManager {
     this.stop();
 
     const cleanText = cleanJapaneseText(text, reading);
-    if (!cleanText) return;
+    if (!cleanText) {
+      onEnd?.();
+      return;
+    }
 
     this.notifyPlaybackChange(true, cleanText);
 
@@ -652,8 +665,12 @@ class SoundManager {
 
       let hasFinished = false;
       const finish = () => {
-        if (hasFinished) return;
+        if (hasFinished || this.currentUtterance !== utterance) return;
         hasFinished = true;
+        if (this.safetyTimer) {
+          clearTimeout(this.safetyTimer);
+          this.safetyTimer = null;
+        }
         this.currentUtterance = null;
         this.notifyPlaybackChange(false, '');
         onEnd?.();
@@ -661,7 +678,13 @@ class SoundManager {
 
       utterance.onend = finish;
       utterance.onerror = (e) => {
+        if (this.currentUtterance !== utterance) return;
         if (e.error !== 'canceled' && e.error !== 'interrupted') {
+          if (this.safetyTimer) {
+            clearTimeout(this.safetyTimer);
+            this.safetyTimer = null;
+          }
+          this.currentUtterance = null;
           try {
             this.speakWithAudioFallback(cleanText, rate, onEnd);
             return;
@@ -673,9 +696,9 @@ class SoundManager {
       };
 
       // Safeguard for mobile browsers where onend occasionally fails to fire
-      const estimatedDuration = Math.max(1200, cleanText.length * 400);
-      setTimeout(() => {
-        if (!hasFinished && this.isCurrentlyPlaying) {
+      const estimatedDuration = Math.max(1800, cleanText.length * 420);
+      this.safetyTimer = setTimeout(() => {
+        if (!hasFinished && this.currentUtterance === utterance && this.isCurrentlyPlaying) {
           finish();
         }
       }, estimatedDuration);
