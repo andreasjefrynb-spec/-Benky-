@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Check,
   RotateCw,
+  Flame,
 } from 'lucide-react';
 import { soundManager } from '../utils/audio';
 import { AudioSettingsModal } from './AudioSettingsModal';
@@ -31,6 +32,8 @@ interface NavbarProps {
   isHomeActive?: boolean;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
+  animeBgEnabled?: boolean;
+  onToggleAnimeBg?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -47,6 +50,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   isHomeActive = false,
   isDarkMode = false,
   onToggleDarkMode,
+  animeBgEnabled = false,
+  onToggleAnimeBg,
 }) => {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [isAudioSettingsOpen, setIsAudioSettingsOpen] = useState(false);
@@ -92,7 +97,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 shadow-xs transition-colors">
+      <header
+        className={`sticky top-0 z-40 backdrop-blur-[8px] border-b shadow-xs transition-colors ${
+          animeBgEnabled
+            ? 'anime-glass-header bg-white/62 dark:bg-black/45 border-slate-200/70 dark:border-red-900/50'
+            : 'bg-white/95 dark:bg-slate-900/95 border-slate-200/90 dark:border-slate-800'
+        }`}
+      >
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           {/* Brand Logo & Name (Clickable to Go Home) */}
           <button
@@ -240,6 +251,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Anime Background Toggle Button */}
+            {onToggleAnimeBg && (
+              <button
+                id="anime-bg-toggle-btn"
+                onClick={onToggleAnimeBg}
+                className={`flex items-center justify-center w-[38px] sm:w-[44px] h-[38px] sm:h-[44px] rounded-xl border transition-all cursor-pointer select-none active:scale-95 shadow-3xs shrink-0 ${
+                  animeBgEnabled
+                    ? 'border-red-500/70 bg-red-600/20 hover:bg-red-600/30 text-red-600 dark:text-red-400'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400'
+                }`}
+                title={animeBgEnabled ? 'Matikan Background Anime' : 'Aktifkan Background Anime'}
+                aria-label={animeBgEnabled ? 'Matikan Background Anime' : 'Aktifkan Background Anime'}
+              >
+                <Flame className="w-4 h-4 shrink-0" />
+              </button>
             )}
 
             {/* Nightmode Toggle Button */}

@@ -26,6 +26,7 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { HomePortalView } from './components/HomePortalView';
 import { RoadmapModal } from './components/RoadmapModal';
 import { DeviceSimulator, DevicePreviewMode, DeviceOrientation } from './components/DeviceSimulator';
+import { AnimeBackground } from './components/AnimeBackground';
 import {
   MainCategory,
   StudyMode,
@@ -79,12 +80,28 @@ export default function App() {
   const [speechRate, setSpeechRate] = useState<number>(0.9);
   const [isRoadmapModalOpen, setIsRoadmapModalOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    const appliedAnimeTheme = localStorage.getItem('nihongo_anime_theme_v1_applied');
+    if (!appliedAnimeTheme) {
+      return true;
+    }
     const saved = localStorage.getItem('nihongo_night_mode');
     if (saved !== null) {
       return saved === 'true';
     }
     return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
+  const [animeBgEnabled, setAnimeBgEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('nihongo_anime_bg_enabled');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('nihongo_anime_theme_v1_applied', 'true');
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('nihongo_anime_bg_enabled', String(animeBgEnabled));
+  }, [animeBgEnabled]);
 
   useEffect(() => {
     localStorage.setItem('nihongo_night_mode', String(isDarkMode));
@@ -99,6 +116,10 @@ export default function App() {
 
   const handleToggleDarkMode = () => {
     setIsDarkMode((prev) => !prev);
+  };
+
+  const handleToggleAnimeBg = () => {
+    setAnimeBgEnabled((prev) => !prev);
   };
 
   useEffect(() => {
@@ -394,7 +415,20 @@ export default function App() {
       }
       isDarkMode={isDarkMode}
     >
-      <div className={`min-h-screen flex flex-col ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#faf9f6] text-slate-800'} selection:bg-rose-500 selection:text-white transition-colors duration-200`}>
+      <div
+        className={`relative min-h-screen flex flex-col ${
+          isDarkMode ? 'dark text-slate-100' : 'text-slate-800'
+        } ${
+          animeBgEnabled
+            ? 'bg-transparent'
+            : isDarkMode
+            ? 'bg-slate-950'
+            : 'bg-[#faf9f6]'
+        } selection:bg-red-600 selection:text-white transition-colors duration-200`}
+      >
+        {/* Full-screen Animated Crimson Anime Background */}
+        <AnimeBackground enabled={animeBgEnabled} isDarkMode={isDarkMode} />
+
         {/* Top Navigation */}
         <Navbar
           onOpenAddCustom={() => setIsAddCustomOpen(true)}
@@ -412,10 +446,12 @@ export default function App() {
           isHomeActive={activeCategory === 'home'}
           isDarkMode={isDarkMode}
           onToggleDarkMode={handleToggleDarkMode}
+          animeBgEnabled={animeBgEnabled}
+          onToggleAnimeBg={handleToggleAnimeBg}
         />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col gap-3.5 sm:gap-6">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col gap-3.5 sm:gap-6">
         {/* Category Selector Bar - Only shown when inside lessons */}
         {activeCategory !== 'home' && (
           <section aria-label="Pilihan Kategori Belajar">
@@ -535,7 +571,7 @@ export default function App() {
             <JftLatsolView speechRate={speechRate} />
           )}
 
-          {activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && studyMode === 'flashcard' && (
+          {activeCategory !== 'home' && activeCategory !== 'search' && activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && studyMode === 'flashcard' && (
             <FlashcardView
               key={`flashcard-${activeCategory}-${vocabGroupTarget?.subCategory || 'all'}-${vocabGroupTarget?.level || 'all'}-${initialSearchCardId || 'none'}`}
               cards={currentCategoryCards}
@@ -713,7 +749,7 @@ export default function App() {
             <ConjugationView speechRate={speechRate} />
           )}
 
-          {studyMode === 'quiz' && (
+          {activeCategory !== 'home' && activeCategory !== 'search' && activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && studyMode === 'quiz' && (
             <QuizView
               key={`quiz-${activeCategory}-${quizGroupTarget?.subCategory || 'all'}-${quizGroupTarget?.level || 'all'}`}
               cardPool={
@@ -730,7 +766,7 @@ export default function App() {
             />
           )}
 
-          {studyMode === 'writing' && (
+          {activeCategory !== 'home' && activeCategory !== 'search' && activeCategory !== 'dokkai' && activeCategory !== 'choukai' && activeCategory !== 'jft_latsol' && studyMode === 'writing' && (
             <WritingCanvas
               cards={currentCategoryCards.length > 0 ? currentCategoryCards : kanjiData}
               initialCard={writingTargetCard}
@@ -741,10 +777,16 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 text-center text-xs text-slate-400 transition-colors">
+      <footer
+        className={`relative z-10 border-t py-4 text-center text-xs transition-colors ${
+          animeBgEnabled
+            ? 'bg-white/62 dark:bg-black/45 backdrop-blur-[8px] border-slate-200/60 dark:border-red-900/45 text-slate-700 dark:text-slate-300'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 text-slate-400'
+        }`}
+      >
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
-            日本語ケラス &copy; {new Date().getFullYear()} &middot; Materi Belajar Bahasa Jepang (N5–N1 &amp; JFT-Basic)
+            日本語クラス &copy; {new Date().getFullYear()} &middot; Materi Belajar Bahasa Jepang (N5–N1 &amp; JFT-Basic)
           </p>
           <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400 font-medium flex-wrap justify-center">
             <span>Minna no Nihongo</span>

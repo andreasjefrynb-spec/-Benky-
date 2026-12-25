@@ -201,3 +201,107 @@ body.dark {
   color: #f8fafc;
   border-color: #334155;
 }
+
+/* ========================================================================= */
+/* ANIMATED CRIMSON ANIME BACKGROUND (Compositor-only transform & opacity)   */
+/* ========================================================================= */
+@keyframes animeVortexSpin {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.035);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes animeVortexCounterSpin {
+  from {
+    transform: rotate(360deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.05);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes animeCharacterBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.018);
+    opacity: 1;
+  }
+}
+
+@keyframes animeBgPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.anime-bg-pulse {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(220, 20, 32, 0.34) 0%, rgba(120, 0, 12, 0.2) 38%, rgba(3, 3, 5, 0) 72%),
+    radial-gradient(circle at 60% 35%, rgba(255, 38, 28, 0.16) 0%, transparent 45%);
+  animation: animeBgPulse 4.2s ease-in-out infinite;
+}
+
+.anime-vortex-ring {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(220, 12, 24, 0.32) 48deg,
+    transparent 100deg,
+    rgba(255, 38, 24, 0.18) 170deg,
+    transparent 230deg,
+    rgba(200, 0, 18, 0.28) 295deg,
+    transparent 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 28%, black 52%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 28%, black 52%, transparent 72%);
+  animation: animeVortexCounterSpin 26s linear infinite;
+}
+
+.anime-vortex-swirl {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(255, 36, 28, 0.62) 38deg,
+    transparent 92deg,
+    rgba(255, 110, 32, 0.48) 156deg,
+    transparent 215deg,
+    rgba(240, 14, 24, 0.58) 288deg,
+    transparent 360deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 49% 46% at 50% 49%, transparent 55%, black 75%, transparent 98%);
+  mask-image: radial-gradient(ellipse 49% 46% at 50% 49%, transparent 55%, black 75%, transparent 98%);
+  animation: animeVortexSpin 9s linear infinite;
+}
+
+.anime-character-breathe {
+  animation: animeCharacterBreathe 4.2s ease-in-out infinite;
+}
+
+/* Soft translucent header when anime background is active */
+.dark header.anime-glass-header {
+  background-color: rgba(6, 7, 12, 0.48) !important;
+  border-color: rgba(185, 28, 28, 0.42) !important;
+}
+
+/* Subtle text shadow for high readability on transparent cards over bright flames */
+@utility anime-readable-text {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
