@@ -52,7 +52,6 @@ for (const f of ocrFiles) {
     const itemMatch = line.match(/^(\d+)\s+(.+)$/);
     if (!itemMatch || currentBab === 0) continue;
 
-    const num = parseInt(itemMatch[1], 10);
     const rest = itemMatch[2].trim();
     const tokens = rest.split(/\s+/);
 

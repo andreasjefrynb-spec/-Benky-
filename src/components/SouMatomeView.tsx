@@ -5,10 +5,8 @@ import {
   Volume2,
   Calendar,
   Sparkles,
-  Search,
   Check,
   Layers,
-  HelpCircle,
 } from 'lucide-react';
 import { speakJapanese } from '../utils/audio';
 

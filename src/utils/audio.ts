@@ -207,12 +207,12 @@ export function normalizeJapanesePronunciation(raw: unknown, explicitReading?: u
 
   // 3. Collocations vs Alternative Readings in Japanese brackets:
   // A) Bracket at beginning e.g. （お）酒, （ご）家族, （荷物が）届きます, （バスに）乗ります, （〜を）見ます
-  t = t.replace(/^[\(（\[]([^\(（\[\)）\]]+)[\)）\]]\s*(.+)$/, (match, prefix, rest) => {
+  t = t.replace(/^[\(（\[]([^\(（\[\)）\]]+)[\)）\]]\s*(.+)$/, (_match, prefix, rest) => {
     return prefix.replace(/[〜~]/g, '') + rest;
   });
 
   // B) Bracket at end or middle e.g. 傘（をさします）, 電話をかけます（友達に）, あびます [シャワーを〜]
-  t = t.replace(/([^（\(\[]+)[\(（\[]([^\(（\[\)）\]]+)[\)）\]]/g, (match, before, inside) => {
+  t = t.replace(/([^（\(\[]+)[\(（\[]([^\(（\[\)）\]]+)[\)）\]]/g, (_match, before, inside) => {
     const trimmedBefore = before.trim();
     const trimmedInside = inside.trim();
 
@@ -354,7 +354,6 @@ class SoundManager {
   private isUnlocked = false;
 
   // Standard Device Voice Engine
-  private engine: AudioEngine = 'device';
   private selectedDeviceVoiceURI: string | null = null;
 
   constructor() {
@@ -919,7 +918,6 @@ class SoundManager {
   }
 
   public setEngine(_engine: AudioEngine) {
-    this.engine = 'device';
     this.notifyEngineChange();
   }
 

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
-  Volume2,
   CheckCircle2,
   XCircle,
   RotateCcw,
@@ -9,7 +8,6 @@ import {
   HelpCircle,
   Flag,
   Layers,
-  Sparkles,
   Eye,
   EyeOff,
   ChevronLeft,
@@ -35,7 +33,7 @@ interface QuizViewProps {
 
 export const QuizView: React.FC<QuizViewProps> = ({
   cardPool,
-  speechRate,
+  speechRate: _speechRate,
   onCompleteQuiz,
   initialSubCategory,
   initialLevel,
@@ -53,7 +51,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [answersHistory, setAnswersHistory] = useState<
     { question: QuizQuestion; userAnswer: string; isCorrect: boolean }[]
   >([]);
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [isSettingsExpandedOnMobile, setIsSettingsExpandedOnMobile] = useState(false);
   const [isWrapGroups, setIsWrapGroups] = useState(false);
   const groupsScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -64,12 +61,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
       groupsScrollRef.current.scrollBy({ left: amount, behavior: 'smooth' });
     }
   };
-
-  useEffect(() => {
-    return soundManager.onPlaybackChange((playing) => {
-      setIsPlayingAudio(playing);
-    });
-  }, []);
 
   // Sync when initialSubCategory changes from parent
   useEffect(() => {

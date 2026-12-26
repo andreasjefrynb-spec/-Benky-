@@ -1,13 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   Volume2,
   Sparkles,
   BookOpen,
   AlertTriangle,
   Search,
-  Check,
-  ChevronRight,
   Filter,
   Music,
   Zap,
@@ -17,8 +15,6 @@ import {
   ArrowRight,
   CheckCircle2,
   XCircle,
-  HelpCircle,
-  Layers,
 } from 'lucide-react';
 import {
   verbProfiles,
@@ -26,13 +22,10 @@ import {
 } from '../data/conjugationsData';
 import {
   TE_FORM_SONG_RULES,
-  GODAN_VOWEL_ROWS,
   CONJUGATION_DRILL_ITEMS,
-  TeFormSongRule,
 } from '../data/conjugationDrillData';
 import {
   WORD_GROUP_SAMPLES,
-  WordGroupItem,
 } from '../data/wordGroupClassifierData';
 import { VerbConjugationProfile, VerbGroup } from '../types';
 import { soundManager } from '../utils/audio';
@@ -57,7 +50,6 @@ export const ConjugationView: React.FC<ConjugationViewProps> = ({ speechRate }) 
 
   // Tab 2: Te Song & 5-Vowel Ladder States
   const [activeTeSongId, setActiveTeSongId] = useState<string>('u-tsu-ru');
-  const [selectedVowelIndex, setSelectedVowelIndex] = useState<number>(0);
   const [selectedGodanSampleVerb, setSelectedGodanSampleVerb] = useState<'kaku' | 'nomu' | 'hanasu' | 'kau' | 'matsu' | 'iku'>('kaku');
 
   // Tab 4: Drill Practice States
@@ -370,7 +362,7 @@ export const ConjugationView: React.FC<ConjugationViewProps> = ({ speechRate }) 
   };
 
   // Helper to split a word into root stem and suffix for color-coded visual understanding
-  const renderWordWithColor = (japanese: string, profile: VerbConjugationProfile) => {
+  const renderWordWithColor = (japanese: string, _profile: VerbConjugationProfile) => {
     // If adjective or irregular, display cleanly
     if (!japanese || japanese.length <= 1) return <span>{japanese}</span>;
 

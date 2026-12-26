@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { ChoukaiItem } from '../types';
 import { choukaiN1Data } from '../data/choukaiN1Data';
 import { soundManager, speakJapanese } from '../utils/audio';
 import {
@@ -7,7 +6,6 @@ import {
   Volume2,
   Play,
   Square,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   HelpCircle,
@@ -19,7 +17,6 @@ import {
   AlertTriangle,
   User,
   Activity,
-  Layers,
   Search,
 } from 'lucide-react';
 
@@ -27,7 +24,7 @@ interface ChoukaiViewProps {
   speechRate: number;
 }
 
-export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: defaultSpeechRate }) => {
+export const ChoukaiView: React.FC<ChoukaiViewProps> = ({ speechRate: _defaultSpeechRate }) => {
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>(choukaiN1Data[0]?.id || '');
   const [activeTabType, setActiveTabType] = useState<'all' | 'keigo_bisnis' | 'kyokumen_tenkan' | 'sokkai_outou'>('all');
   const [audioSpeed, setAudioSpeed] = useState<number>(1.15); // Default to authentic 1.15x N1 natural speed

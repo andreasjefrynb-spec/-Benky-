@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   Volume2,
   RotateCw,
@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Shuffle,
   Lightbulb,
-  Sparkles,
   BookOpen,
   Search,
   X,
@@ -22,8 +21,7 @@ import { WordConjugationModal } from './WordConjugationModal';
 import { WordDetailModal } from './WordDetailModal';
 import { WordCharacteristicTable } from './WordCharacteristicTable';
 import { getWordClassification } from '../utils/wordClassifier';
-import { getWordNuanceInfo } from '../utils/wordNuances';
-import { getClarifiedMeaning, getFullDictionaryDetail } from '../utils/meaningClarifier';
+import { getClarifiedMeaning } from '../utils/meaningClarifier';
 
 interface FlashcardViewProps {
   cards: CardItem[];
@@ -39,7 +37,7 @@ interface FlashcardViewProps {
 
 export const FlashcardView: React.FC<FlashcardViewProps> = ({
   cards,
-  progress,
+  progress: _progress,
   speechRate,
   onPracticeWriting,
   initialSubCategory = 'all',
@@ -227,8 +225,6 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({
   }, [filteredCards.length, currentIndex]);
 
   const currentCard = filteredCards[currentIndex] || null;
-  const currentProg = currentCard ? progress[currentCard.id] : null;
-  const isMastered = currentProg?.status === 'mastered';
 
   const handleFlip = useCallback(() => {
     soundManager.playFlipSound();

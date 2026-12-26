@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { IrodoriCanDoItem } from '../types';
 import { irodoriTopics } from '../data';
-import { Volume2, Layers, Search, Compass, Lightbulb, MessageSquare, CheckCircle, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
+import { Volume2, Layers, Search, Compass, Lightbulb, MessageSquare, CheckCircle, ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
 import { speakJapanese } from '../utils/audio';
 
 interface IrodoriViewProps {

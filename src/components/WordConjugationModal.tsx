@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   BookOpen,
   Sparkles,
-  Layers,
-  ChevronRight,
   Info,
 } from 'lucide-react';
 import { CardItem } from '../types';

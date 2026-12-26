@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "fs";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality } from "@google/genai";
@@ -260,7 +261,7 @@ function sanitizeJapaneseText(raw: unknown, explicitReading?: unknown): string {
 }
 
 // Health check endpoint
-app.get("/api/health", (req, res) => {
+app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
     hasApiKey: !!process.env.GEMINI_API_KEY,
@@ -455,7 +456,6 @@ Provide the response in the requested JSON structure.
     ];
 
     let response: any = null;
-    let lastError: any = null;
 
     for (const modelName of candidateModels) {
       try {
@@ -487,8 +487,7 @@ Provide the response in the requested JSON structure.
         if (response) {
           break; // successfully generated response
         }
-      } catch (err: any) {
-        lastError = err;
+      } catch {
         console.info(`[Model Route Transition] Model ${modelName} transitioned to next candidate channel.`);
       }
     }
@@ -1338,18 +1337,30 @@ app.post("/api/jft-form/submit", async (req, res) => {
 
 // Vite middleware and static serving
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  const distPath = path.join(process.cwd(), "dist");
+  const distIndexPath = path.join(distPath, "index.html");
+  const hasBuiltDist = fs.existsSync(distIndexPath);
+
+  if (process.env.NODE_ENV === "production" || (hasBuiltDist && process.env.FORCE_VITE_DEV !== "true")) {
+    app.use(
+      "/assets",
+      express.static(path.join(distPath, "assets"), {
+        maxAge: "7d",
+        immutable: true,
+      })
+    );
+    app.use(express.static(distPath, { maxAge: "1h", index: false }));
+    app.get("*", (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(distIndexPath);
+    });
+    console.log("Serving compiled dist/ bundle (fast, rate-limit safe).");
+  } else {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: "spa",
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
   }
 
   app.listen(PORT, "0.0.0.0", () => {

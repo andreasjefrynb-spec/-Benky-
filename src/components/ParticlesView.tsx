@@ -13,7 +13,6 @@ import {
   Filter,
 } from 'lucide-react';
 import { particlesList, particleComparisons } from '../data/particlesData';
-import { ParticleItem, ParticleComparison } from '../types';
 import { soundManager } from '../utils/audio';
 
 interface ParticlesViewProps {

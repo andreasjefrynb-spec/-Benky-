@@ -25,8 +25,8 @@ import { AdvancedGrammarView } from './components/AdvancedGrammarView';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { HomePortalView } from './components/HomePortalView';
 import { RoadmapModal } from './components/RoadmapModal';
-import { DeviceSimulator, DevicePreviewMode, DeviceOrientation } from './components/DeviceSimulator';
 import { AnimeBackground } from './components/AnimeBackground';
+import { DEFAULT_ANIME_THEME_ID, getAnimeThemeById } from './data/animeThemes';
 import {
   MainCategory,
   StudyMode,
@@ -67,44 +67,69 @@ import {
 } from './utils/storage';
 import { registerReadings } from './utils/audio';
 
+const safeGetStorage = (key: string): string | null => {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+const safeSetStorage = (key: string, value: string): void => {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+  } catch {
+    // ignore storage restrictions in sandboxed previews
+  }
+};
+
 export default function App() {
   const [activeCategory, setActiveCategory] = useState<MainCategory>(() => {
-    const saved = localStorage.getItem('nihongo_active_category');
+    const saved = safeGetStorage('nihongo_active_category');
     return (saved as MainCategory) || 'home';
   });
   const [studyMode, setStudyMode] = useState<StudyMode>(() => {
-    const savedMode = localStorage.getItem('nihongo_study_mode');
+    const savedMode = safeGetStorage('nihongo_study_mode');
     if (savedMode) return savedMode as StudyMode;
     return 'chart';
   });
   const [speechRate, setSpeechRate] = useState<number>(0.9);
   const [isRoadmapModalOpen, setIsRoadmapModalOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    const appliedAnimeTheme = localStorage.getItem('nihongo_anime_theme_v1_applied');
+    const appliedAnimeTheme = safeGetStorage('nihongo_anime_theme_v1_applied');
     if (!appliedAnimeTheme) {
       return true;
     }
-    const saved = localStorage.getItem('nihongo_night_mode');
+    const saved = safeGetStorage('nihongo_night_mode');
     if (saved !== null) {
       return saved === 'true';
     }
     return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
   const [animeBgEnabled, setAnimeBgEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('nihongo_anime_bg_enabled');
+    const saved = safeGetStorage('nihongo_anime_bg_enabled');
     return saved !== null ? saved === 'true' : true;
   });
+  const [animeThemeId, setAnimeThemeId] = useState<string>(() => {
+    return safeGetStorage('nihongo_anime_bg_theme') || DEFAULT_ANIME_THEME_ID;
+  });
+
+  const activeAnimeTheme = useMemo(() => getAnimeThemeById(animeThemeId), [animeThemeId]);
 
   useEffect(() => {
-    localStorage.setItem('nihongo_anime_theme_v1_applied', 'true');
+    safeSetStorage('nihongo_anime_theme_v1_applied', 'true');
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('nihongo_anime_bg_enabled', String(animeBgEnabled));
+    safeSetStorage('nihongo_anime_bg_enabled', String(animeBgEnabled));
   }, [animeBgEnabled]);
 
   useEffect(() => {
-    localStorage.setItem('nihongo_night_mode', String(isDarkMode));
+    safeSetStorage('nihongo_anime_bg_theme', animeThemeId);
+  }, [animeThemeId]);
+
+  useEffect(() => {
+    safeSetStorage('nihongo_night_mode', String(isDarkMode));
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
       document.body.classList.add('dark');
@@ -123,14 +148,14 @@ export default function App() {
   };
 
   useEffect(() => {
-    localStorage.setItem('nihongo_active_category', activeCategory);
+    safeSetStorage('nihongo_active_category', activeCategory);
     if (activeCategory !== 'home' && activeCategory !== 'search') {
-      localStorage.setItem('nihongo_last_active_category', activeCategory);
+      safeSetStorage('nihongo_last_active_category', activeCategory);
     }
   }, [activeCategory]);
 
   useEffect(() => {
-    localStorage.setItem('nihongo_study_mode', studyMode);
+    safeSetStorage('nihongo_study_mode', studyMode);
   }, [studyMode]);
 
   // Persistence States
@@ -140,9 +165,6 @@ export default function App() {
 
   // Modal & Navigation States
   const [isAddCustomOpen, setIsAddCustomOpen] = useState(false);
-  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
-  const [devicePreview, setDevicePreview] = useState<DevicePreviewMode>('desktop');
-  const [deviceOrientation, setDeviceOrientation] = useState<DeviceOrientation>('portrait');
   const [initialSearchCardId, setInitialSearchCardId] = useState<string | undefined>(undefined);
   const [writingTargetCard, setWritingTargetCard] = useState<CardItem | null>(null);
   const [vocabGroupTarget, setVocabGroupTarget] = useState<{
@@ -154,7 +176,7 @@ export default function App() {
     level: LevelFilterOption;
   } | null>(null);
 
-  const handleSelectCardFromSearch = (card: CardItem, category: string) => {
+  const handleSelectCardFromSearch = (card: CardItem, _category: string) => {
     // Determine which main category this card belongs to
     let targetCat: MainCategory = 'vocab';
     if (card.id.startsWith('h_')) {
@@ -292,23 +314,8 @@ export default function App() {
     saveStoredCustomCards(updated);
   };
 
-  // Reset progress
-  const handleResetProgress = () => {
-    setProgress({});
-    saveStoredProgress({});
-    const initialStats: UserStats = {
-      streakDays: 1,
-      lastStudyDate: new Date().toISOString().split('T')[0],
-      totalCardsReviewed: 0,
-      quizCompleted: 0,
-      masteredCount: 0,
-    };
-    setStats(initialStats);
-    updateStoredStats(() => initialStats);
-  };
-
   // Quiz completion handler
-  const handleCompleteQuiz = (correctCount: number, total: number) => {
+  const handleCompleteQuiz = (_correctCount: number, total: number) => {
     updateStoredStats((s) => {
       const next = {
         ...s,
@@ -406,15 +413,6 @@ export default function App() {
   }, [activeCategory, studyMode]);
 
   return (
-    <DeviceSimulator
-      device={devicePreview}
-      orientation={deviceOrientation}
-      onChangeDevice={setDevicePreview}
-      onToggleOrientation={() =>
-        setDeviceOrientation((prev) => (prev === 'portrait' ? 'landscape' : 'portrait'))
-      }
-      isDarkMode={isDarkMode}
-    >
       <div
         className={`relative min-h-screen flex flex-col ${
           isDarkMode ? 'dark text-slate-100' : 'text-slate-800'
@@ -426,28 +424,25 @@ export default function App() {
             : 'bg-[#faf9f6]'
         } selection:bg-red-600 selection:text-white transition-colors duration-200`}
       >
-        {/* Full-screen Animated Crimson Anime Background */}
-        <AnimeBackground enabled={animeBgEnabled} isDarkMode={isDarkMode} />
+        {/* Full-screen Animated Anime Background (21 HD Themes) */}
+        <AnimeBackground
+          enabled={animeBgEnabled}
+          isDarkMode={isDarkMode}
+          themeId={animeThemeId}
+        />
 
         {/* Top Navigation */}
         <Navbar
-          onOpenAddCustom={() => setIsAddCustomOpen(true)}
-          onOpenGlobalSearch={() => setActiveCategory('search')}
-          devicePreview={devicePreview}
-          onSelectDevicePreview={(mode) => setDevicePreview(mode)}
-          onToggleRotate={() =>
-            setDeviceOrientation((prev) => (prev === 'portrait' ? 'landscape' : 'portrait'))
-          }
-          orientation={deviceOrientation}
           speechRate={speechRate}
           onToggleSpeechRate={handleToggleSpeechRate}
           onSelectSpeechRate={(rate) => setSpeechRate(rate)}
           onGoHome={() => setActiveCategory('home')}
-          isHomeActive={activeCategory === 'home'}
           isDarkMode={isDarkMode}
           onToggleDarkMode={handleToggleDarkMode}
           animeBgEnabled={animeBgEnabled}
           onToggleAnimeBg={handleToggleAnimeBg}
+          animeThemeId={animeThemeId}
+          onSelectAnimeTheme={setAnimeThemeId}
         />
 
       {/* Main Container */}
@@ -633,11 +628,11 @@ export default function App() {
           {studyMode === 'chart' && activeCategory === 'shinkanzen' && (
             <ShinKanzenView
               speechRate={speechRate}
-              onPracticeSection={(level, id) => {
+              onPracticeSection={(level, _id) => {
                 setVocabGroupTarget({ subCategory: `shinkanzen_${level}`, level });
                 setStudyMode('flashcard');
               }}
-              onStartQuiz={(level, id) => {
+              onStartQuiz={(level, _id) => {
                 setQuizGroupTarget({ subCategory: `shinkanzen_${level}`, level });
                 setStudyMode('quiz');
               }}
@@ -647,7 +642,7 @@ export default function App() {
           {studyMode === 'chart' && activeCategory === 'soumatome' && (
             <SouMatomeView
               speechRate={speechRate}
-              onPracticeDay={(level, week, day) => {
+              onPracticeDay={(level, week, _day) => {
                 setVocabGroupTarget({ subCategory: `soumatome_${level}_w${week}`, level });
                 setStudyMode('flashcard');
               }}
@@ -780,9 +775,14 @@ export default function App() {
       <footer
         className={`relative z-10 border-t py-4 text-center text-xs transition-colors ${
           animeBgEnabled
-            ? 'bg-white/62 dark:bg-black/45 backdrop-blur-[8px] border-slate-200/60 dark:border-red-900/45 text-slate-700 dark:text-slate-300'
+            ? 'bg-white/62 dark:bg-black/45 backdrop-blur-[8px] border-slate-200/60 text-slate-700 dark:text-slate-300'
             : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 text-slate-400'
         }`}
+        style={
+          animeBgEnabled && isDarkMode
+            ? { borderColor: `${activeAnimeTheme.palette.accentHex}44` }
+            : undefined
+        }
       >
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
@@ -805,14 +805,6 @@ export default function App() {
         customCards={customCards}
         onAddCard={handleAddCustomCard}
         onDeleteCard={handleDeleteCustomCard}
-      />
-
-      <GlobalSearchModal
-        isOpen={isGlobalSearchOpen}
-        onClose={() => setIsGlobalSearchOpen(false)}
-        allCards={allCardsCombined}
-        speechRate={speechRate}
-        onSelectCard={handleSelectCardFromSearch}
       />
 
       <RoadmapModal
@@ -844,6 +836,5 @@ export default function App() {
         }}
       />
       </div>
-    </DeviceSimulator>
   );
 }

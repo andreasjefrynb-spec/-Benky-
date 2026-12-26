@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Volume2, CheckCircle2, Search, Sparkles, PenTool } from 'lucide-react';
+import { Volume2, CheckCircle2, Search, PenTool } from 'lucide-react';
 import { CardItem, UserItemProgress, MainCategory } from '../types';
 import { soundManager } from '../utils/audio';
 

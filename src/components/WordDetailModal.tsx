@@ -5,14 +5,10 @@ import {
   Volume2,
   BookOpen,
   Sparkles,
-  Layers,
-  HelpCircle,
   Copy,
   Check,
   Lightbulb,
-  ExternalLink,
   PenTool,
-  Share2,
   CheckCircle2,
 } from 'lucide-react';
 import { CardItem } from '../types';

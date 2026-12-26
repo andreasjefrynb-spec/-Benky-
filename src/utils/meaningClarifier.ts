@@ -1263,7 +1263,6 @@ export interface FullDictionaryDetail {
 }
 
 import { hiraganaToRomaji, romajiToHiragana } from './hiraganaConverter';
-import { getWordClassification } from './wordClassifier';
 
 /**
  * Kamus kaya banyak arti (multi-meanings & kontekstual) untuk kosakata bahasa Jepang

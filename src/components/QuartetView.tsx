@@ -10,8 +10,6 @@ import {
   Sparkles,
   ChevronRight,
   ChevronLeft,
-  CheckCircle2,
-  Search,
   Layers,
   HelpCircle,
 } from 'lucide-react';

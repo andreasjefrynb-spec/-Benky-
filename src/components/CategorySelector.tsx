@@ -9,12 +9,7 @@ import {
   Check,
   X,
   Compass,
-  PlusCircle,
   GraduationCap,
-  Award,
-  BookCheck,
-  CheckCircle2,
-  HelpCircle,
 } from 'lucide-react';
 
 interface CategorySelectorProps {

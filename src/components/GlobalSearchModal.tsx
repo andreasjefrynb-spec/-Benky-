@@ -12,7 +12,6 @@ import {
   Copy, 
   Check, 
   HelpCircle,
-  ExternalLink,
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
@@ -25,8 +24,7 @@ import {
   hiraganaToRomaji, 
   katakanaToHiragana, 
   normalizeRomaji,
-  containsJapanese,
-  containsKanji
+  containsJapanese
 } from '../utils/hiraganaConverter';
 
 // Rich verified dictionary for instant smart translations
@@ -395,14 +393,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     explanation: string;
   } | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
-  const [translationError, setTranslationError] = useState<string | null>(null);
   const [playingType, setPlayingType] = useState<'formal' | 'casual' | null>(null);
 
   // Clear translation on empty query
   useEffect(() => {
     if (!query.trim()) {
       setTranslationResult(null);
-      setTranslationError(null);
     }
   }, [query]);
 
@@ -416,7 +412,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       setQuery('');
       setExpandedCardId(null);
       setTranslationResult(null);
-      setTranslationError(null);
     }
   }, [isOpen, isInline]);
 
@@ -425,7 +420,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     const trimmed = query.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setTranslationError(null);
     setTranslationResult(null);
 
     try {

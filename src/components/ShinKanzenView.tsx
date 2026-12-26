@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { ShinKanzenItem } from '../types';
 import { shinKanzenData } from '../data/shinKanzenData';
 import {
   Volume2,

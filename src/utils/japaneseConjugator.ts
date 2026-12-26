@@ -367,7 +367,6 @@ function conjugateVerb(
   if (isSuruVerb) {
     let kanjiPrefix = dec.kanji.replace(/(します|する)$/, '');
     let kanaPrefix = dec.kana.replace(/(します|する)$/, '');
-    const romajiPrefix = dec.romaji.replace(/(shimasu|suru)$/i, '').trim();
 
     // Pastikan jika kanjiPrefix kosong (murni verba "suru")
     const createSuruForm = (

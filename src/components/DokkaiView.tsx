@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { DokkaiItem } from '../types';
 import { dokkaiN1Data } from '../data/dokkaiN1Data';
 import {
   BookOpen,
@@ -9,13 +8,10 @@ import {
   HelpCircle,
   Eye,
   EyeOff,
-  Sparkles,
-  Layers,
   Search,
   Scale,
   Newspaper,
   Compass,
-  ArrowRight,
   RotateCcw,
 } from 'lucide-react';
 
